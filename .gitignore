@@ -1,0 +1,11 @@
+# Local / machine-specific
+.claude/
+*.lnk
+builds/
+__pycache__/
+
+# Duplicate of input/supplier_pricelist.csv (the tool reads from input/)
+/supplier_pricelist.csv
+
+# Office lock files
+~$*

@@ -1,0 +1,2 @@
+Ide tedd a beszallitoi arlistat (.csv, pontosvesszovel tagolt, UTF-8).
+A felulet mindig a legfrissebb fajlt tolti be, a lenyilo listaban valaszthatsz masikat.

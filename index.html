@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webshop import</title>
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1d2330; --muted: #6b7280; --line: #e5e7eb;
+    --accent: #2563eb; --ok: #15803d; --ok-bg: #dcfce7; --warn: #b45309; --warn-bg: #fef3c7;
+    --off: #6b7280; --off-bg: #f3f4f6; --err: #b91c1c; --err-bg: #fee2e2; --sel: #eff6ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111318; --panel: #1a1d24; --text: #e5e7eb; --muted: #9ca3af; --line: #2c313b;
+      --accent: #60a5fa; --ok: #4ade80; --ok-bg: #14301f; --warn: #fbbf24; --warn-bg: #3a2d10;
+      --off: #9ca3af; --off-bg: #23272f; --err: #f87171; --err-bg: #3b1616; --sel: #1c2a44; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  h1 { font-size: 17px; margin: 0 12px 0 0; }
+  button, .btn { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  button, .btn { white-space: nowrap; }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand img { width: 26px; height: 26px; }
+  .source { display: flex; gap: 6px; align-items: center; }
+  select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); max-width: 260px; }
+  .drop code { background: var(--panel); padding: 1px 6px; border-radius: 4px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .spacer { flex: 1; }
+  .stats { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: 13px; }
+  .chip.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .chip b { margin-left: 4px; }
+  input[type=search] { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); min-width: 200px; }
+  main { display: grid; grid-template-columns: 1fr; gap: 16px; padding: 16px 20px; }
+  main.open { grid-template-columns: minmax(0, 1fr) 440px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: clip; }
+  aside.card { overflow: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); font-weight: 600; background: var(--panel); position: sticky; top: var(--hdr, 61px); z-index: 2; box-shadow: inset 0 -1px 0 var(--line); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.group td { background: var(--bg); font-weight: 600; padding-top: 10px; cursor: pointer; user-select: none; }
+  tr.group:hover td { background: var(--sel); }
+  tr.group .chev { display: inline-block; width: 14px; transition: transform .15s; color: var(--muted); }
+  tr.group.collapsed .chev { transform: rotate(-90deg); }
+  tr.group .gpill { margin-left: 8px; font-size: 11px; }
+  tr.group td small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  tr.row { cursor: pointer; }
+  tr.row:hover td { background: var(--sel); }
+  tr.row.selected td { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent); }
+  tr.row.review td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+  tr.row.excluded td { color: var(--muted); text-decoration: line-through; }
+  tr.row.excluded td:first-child { text-decoration: none; }
+  .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; font-weight: 600; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.review { background: var(--warn-bg); color: var(--warn); }
+  .pill.approved { background: var(--ok-bg); color: var(--ok); border: 1px dashed var(--ok); }
+  .pill.excluded { background: var(--off-bg); color: var(--off); }
+  .issue-hint { color: var(--warn); font-size: 12px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
+  .orig { color: var(--muted); font-size: 12px; }
+  aside { padding: 16px; align-self: start; position: sticky; top: calc(var(--hdr, 61px) + 16px); max-height: calc(100vh - var(--hdr, 61px) - 32px); overflow: auto; }
+  .export { display: flex; gap: 6px; align-items: center; }
+  .path { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--ok); padding: 10px 14px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: 480px; z-index: 20; white-space: pre-line; }
+  .toast.error { border-left-color: var(--err); }
+  aside h2 { font-size: 15px; margin: 0 0 4px; }
+  aside h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 8px; }
+  .issues { margin: 10px 0 0; padding: 10px 12px 10px 28px; background: var(--warn-bg); color: var(--warn); border-radius: 8px; }
+  .issues li { margin: 3px 0; }
+  .errors { margin: 10px 0 0; padding: 8px 12px; background: var(--err-bg); color: var(--err); border-radius: 8px; }
+  dl { display: grid; grid-template-columns: 130px 1fr; gap: 4px 10px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+  .form { display: grid; grid-template-columns: 130px 1fr; gap: 8px 10px; align-items: center; }
+  .form label { color: var(--muted); }
+  .form input { font: inherit; width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+  .form input.bad { border-color: var(--err); }
+  .form .note { grid-column: 2; font-size: 12px; color: var(--muted); margin-top: -4px; }
+  .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .empty { padding: 60px 20px; text-align: center; color: var(--muted); }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 50px 20px; margin: 30px auto; max-width: 560px; text-align: center; color: var(--muted); }
+  .drop.over { border-color: var(--accent); color: var(--accent); }
+  .raw { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--bg); padding: 8px; border-radius: 6px; word-break: break-all; }
+  @media (max-width: 900px) { main.open { grid-template-columns: 1fr; } aside { position: static; max-height: none; } }
+  @media (max-width: 600px) { .table-wrap { overflow-x: auto; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="brand"><img src="assets/icon.svg" alt="">Webshop import</h1>
+  <div class="source" id="source" hidden>
+    <select id="inputSel" title="Árlista az input mappából (legfrissebb elöl)"></select>
+    <button id="refreshInputs" title="Input mappa újraolvasása">↻</button>
+    <button id="openInput" title="Input mappa megnyitása az Intézőben">📂 Input mappa</button>
+  </div>
+  <label class="btn" title="Árlista betöltése máshonnan">Másik fájl…<input id="file" type="file" accept=".csv,text/csv" hidden></label>
+  <div class="stats" id="stats"></div>
+  <input type="search" id="q" placeholder="Keresés (SKU, név, szín)…">
+  <button id="expandAll" title="Összes termék kinyitása">Mind kinyit</button>
+  <button id="collapseAll" title="Összes termék becsukása">Mind becsuk</button>
+  <span class="spacer"></span>
+  <div class="export">
+    <span class="path" id="outDir" title="Exportálási mappa">output</span>
+    <button id="browse" title="Exportálási mappa kiválasztása">📁 Tallózás…</button>
+    <button id="export" class="primary" disabled title="webshop_import.csv, ellenorizendo.csv és ellenorizendo_import.csv mentése a mappába">Exportálás</button>
+    <button id="stop" hidden title="Helyi szerver leállítása, a port felszabadítása">⏻ Leállítás</button>
+  </div>
+</header>
+
+<main id="main">
+  <div>
+    <div id="dropzone" class="drop">
+      <p style="font-size:16px;margin-top:0"><b>Nincs betöltött árlista.</b></p>
+      <p>Tedd a beszállítói árlistát (.csv) az <code id="inputPath">input</code> mappába, majd kattints a ↻ gombra –<br>
+      vagy húzd ide a fájlt, illetve válaszd ki a „Másik fájl…” gombbal.</p>
+      <p><button id="openInput2">📂 Input mappa megnyitása</button></p>
+    </div>
+    <div class="card table-wrap" id="tableCard" hidden>
+      <table>
+        <thead><tr>
+          <th>Állapot</th><th>SKU</th><th>Szín</th><th>Méret</th><th class="num">Ár (Ft)</th><th class="num">Készlet</th><th>Eredeti</th><th>Megjegyzés</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <aside class="card" id="detail" hidden></aside>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script src="converter.js"></script>
+<script>
+const C = window.Converter;
+let rows = [], filter = 'all', query = '', selected = null, sourceName = '';
+const collapsed = new Set();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtFt = n => n == null ? '—' : n.toLocaleString('hu-HU');
+
+function status(r) {
+  if (r.excluded) return 'excluded';
+  if (r.needsReview && !r.approved) return 'review';
+  return C.validate(r.conv).length ? 'review' : (r.approved ? 'approved' : 'ok');
+}
+const LABEL = { ok: 'Rendben', review: 'Ellenőrizendő', approved: 'Jóváhagyva', excluded: 'Kihagyva' };
+
+function load(text, name) {
+  rows = C.convert(C.parseCSV(text));
+  sourceName = name;
+  selected = null;
+  $('dropzone').hidden = true;
+  $('tableCard').hidden = false;
+  $('export').disabled = false;
+  render();
+}
+
+function render() {
+  // statisztika
+  const counts = { all: rows.length, ok: 0, review: 0, excluded: 0 };
+  rows.forEach(r => { const s = status(r); counts[s === 'approved' ? 'ok' : s]++; });
+  const chips = [['all', 'Összes'], ['ok', 'Rendben'], ['review', 'Ellenőrizendő'], ['excluded', 'Kihagyva']];
+  $('stats').innerHTML = chips.map(([k, l]) =>
+    `<span class="chip ${filter === k ? 'active' : ''}" data-f="${k}">${l}<b>${counts[k]}</b></span>`).join('');
+
+  // csoportosítás termékenként (handle, ha nincs: eredeti név)
+  const q = query.toLowerCase();
+  const visible = rows.filter(r => {
+    const s = status(r), f = s === 'approved' ? 'ok' : s;
+    if (filter !== 'all' && f !== filter) return false;
+    if (!q) return true;
+    return [r.conv.sku, r.conv.title, r.conv.color, r.conv.size, r.original['Style Name'], r.original.Colour]
+      .some(v => String(v ?? '').toLowerCase().includes(q));
+  });
+  const groups = new Map();
+  visible.forEach(r => {
+    const k = r.conv.handle || r.original['Style Name'];
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  });
+
+  let html = '';
+  if (!visible.length) html = `<tr><td colspan="8" class="empty">Nincs a szűrésnek megfelelő sor.</td></tr>`;
+  groups.forEach((g, k) => {
+    const first = g[0];
+    const isCol = collapsed.has(k);
+    const nRev = g.filter(r => status(r) === 'review').length;
+    html += `<tr class="group ${isCol ? 'collapsed' : ''}" data-g="${esc(k)}"><td colspan="8"><span class="chev">▾</span> ${esc(first.conv.title || first.original['Style Name'])}<small>${esc(k)} · ${g.length} változat</small>${nRev ? `<span class="pill review gpill">${nRev} ellenőrizendő</span>` : ''}</td></tr>`;
+    if (isCol) return;
+    g.forEach(r => {
+      const s = status(r);
+      const hint = s === 'review' ? (r.issues[0] || C.validate(r.conv).join(', ')) : '';
+      html += `<tr class="row ${s} ${selected === r.id ? 'selected' : ''}" data-id="${r.id}">
+        <td><span class="pill ${s}">${LABEL[s]}</span></td>
+        <td>${esc(r.conv.sku)}</td>
+        <td>${esc(r.conv.color)}</td>
+        <td>${esc(r.conv.size)}</td>
+        <td class="num">${fmtFt(r.conv.price)}</td>
+        <td class="num">${r.conv.qty ?? '—'}</td>
+        <td class="orig">${esc(r.original.Colour)} · ${esc(r.original.Size)} · ${esc(r.original['Net Price (EUR)'])} €</td>
+        <td><span class="issue-hint" title="${esc(r.issues.join('\n'))}">${esc(hint)}</span></td>
+      </tr>`;
+    });
+  });
+  $('tbody').innerHTML = html;
+  renderDetail();
+}
+
+function renderDetail() {
+  const d = $('detail');
+  const r = rows.find(x => x.id === selected);
+  $('main').classList.toggle('open', !!r);
+  d.hidden = !r;
+  if (!r) return;
+  const s = status(r), c = r.conv, errs = C.validate(c);
+  const o = r.original;
+  d.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:8px">
+      <div><h2>${esc(o['Supplier SKU'])}</h2><span class="pill ${s}">${LABEL[s]}</span> <span class="orig">${r.line}. sor</span></div>
+      <button id="close" title="Bezárás">✕</button>
+    </div>
+    ${r.issues.length ? `<ul class="issues">${r.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
+
+    <h3>Eredeti adat</h3>
+    <dl>${Object.entries(o).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === '' ? '<i>(üres)</i>' : esc(v)}</dd>`).join('')}</dl>
+    <div class="raw" style="margin-top:8px">${esc(r.raw)}</div>
+
+    <h3>Átalakított adat</h3>
+    <div class="form">
+      <label>Terméknév</label><input data-k="title" value="${esc(c.title)}">
+      <div class="note">Az összes ${esc(c.handle || '–')} változatra érvényes.</div>
+      <label>Handle</label><input data-k="handle" value="${esc(c.handle)}">
+      <label>Szín</label><input data-k="color" value="${esc(c.color)}">
+      <label>Méret (EU)</label><input data-k="size" value="${esc(c.size)}">
+      <label>SKU</label><input data-k="sku" value="${esc(c.sku)}">
+      <label>Nettó ár (EUR)</label><input data-k="netEur" type="number" step="0.01" value="${c.netEur ?? ''}">
+      <div class="note">× ${C.CONFIG.eurHuf} Ft × ${1 + C.CONFIG.vatPct / 100} ÁFA, felfelé ...990-re</div>
+      <label>Bruttó ár (Ft)</label><input data-k="price" type="number" step="1000" value="${c.price ?? ''}" class="${errs.some(e => e.includes('ár')) ? 'bad' : ''}">
+      <label>Készlet (db)</label><input data-k="qty" type="number" min="0" step="1" value="${c.qty ?? ''}" class="${errs.some(e => e.includes('készlet')) ? 'bad' : ''}">
+    </div>
+    ${errs.length ? `<div class="errors">${errs.map(esc).join(' · ')}</div>` : ''}
+    <div class="actions">
+      ${r.needsReview && !r.approved && !r.excluded ? `<button class="primary" id="approve" ${errs.length ? 'disabled' : ''}>Jóváhagyom, mehet az importba</button>` : ''}
+      ${r.approved ? `<button id="unapprove">Jóváhagyás visszavonása</button>` : ''}
+      <button id="exclude">${r.excluded ? 'Visszavétel az importba' : 'Kihagyás az importból'}</button>
+    </div>`;
+
+  d.querySelectorAll('input[data-k]').forEach(inp => inp.addEventListener('change', () => edit(r, inp.dataset.k, inp.value)));
+  $('close').onclick = () => { selected = null; render(); };
+  if ($('approve')) $('approve').onclick = () => { r.approved = true; render(); };
+  if ($('unapprove')) $('unapprove').onclick = () => { r.approved = false; render(); };
+  $('exclude').onclick = () => { r.excluded = !r.excluded; render(); };
+}
+
+function edit(r, k, v) {
+  const c = r.conv;
+  if (k === 'title') {
+    // terméknév: a csoport összes változatán, a handle is követi
+    const oldHandle = c.handle, newHandle = C.slugify(v);
+    rows.filter(x => x === r || (oldHandle && x.conv.handle === oldHandle))
+      .forEach(x => { x.conv.title = v.trim(); x.conv.handle = newHandle; });
+  } else if (k === 'handle') {
+    c.handle = C.slugify(v);
+  } else if (k === 'netEur') {
+    const n = parseFloat(String(v).replace(',', '.'));
+    c.netEur = n > 0 ? n : null;
+    c.price = c.netEur ? C.calcPrice(c.netEur) : null;
+  } else if (k === 'price' || k === 'qty') {
+    c[k] = v === '' ? null : parseInt(v, 10);
+  } else if (k === 'size') {
+    c.size = C.formatEuSize(v.trim());
+  } else {
+    c[k] = v.trim();
+  }
+  render();
+}
+
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---- események
+$('file').onchange = e => { const f = e.target.files[0]; if (f) f.text().then(t => load(t, f.name)); };
+const dz = $('dropzone');
+['dragover', 'dragenter'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
+document.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) f.text().then(t => load(t, f.name)); });
+$('stats').onclick = e => { const c = e.target.closest('[data-f]'); if (c) { filter = c.dataset.f; render(); } };
+$('q').oninput = e => { query = e.target.value; render(); };
+$('tbody').onclick = e => {
+  const g = e.target.closest('tr.group');
+  if (g) { const k = g.dataset.g; collapsed.has(k) ? collapsed.delete(k) : collapsed.add(k); render(); return; }
+  const tr = e.target.closest('tr.row'); if (tr) { selected = +tr.dataset.id; render(); }
+};
+const groupKeys = () => [...new Set(rows.map(r => r.conv.handle || r.original['Style Name']))];
+$('expandAll').onclick = () => { collapsed.clear(); render(); };
+$('collapseAll').onclick = () => { groupKeys().forEach(k => collapsed.add(k)); render(); };
+
+// fejléc magassága -> sticky táblázatfejléc és oldalpanel eltolása
+const hdr = document.querySelector('header');
+new ResizeObserver(() => document.documentElement.style.setProperty('--hdr', hdr.offsetHeight + 'px')).observe(hdr);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && selected != null) { selected = null; render(); } });
+// ---- exportálás mappába
+// mód: 'server' (serve.py: valódi mappaválasztó + írás a lemezre),
+//      'fs' (File System Access API, Chrome/Edge), 'download' (végső tartalék)
+let mode = 'download', outDir = null, dirHandle = null;
+const LS_KEY = 'webshopImport.outDir';
+function toast(msg, isErr) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast' + (isErr ? ' error' : ''); t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, isErr ? 8000 : 5000);
+}
+function showDir() { const el = $('outDir'); el.textContent = outDir || '(nincs kiválasztva)'; el.title = outDir || ''; }
+
+async function initExport() {
+  try {
+    const cfg = await fetch('api/config').then(r => r.ok ? r.json() : Promise.reject());
+    mode = 'server';
+    $('stop').hidden = false;
+    let saved = null; try { saved = localStorage.getItem(LS_KEY); } catch {}
+    outDir = saved || cfg.defaultDir;
+  } catch {
+    mode = window.showDirectoryPicker ? 'fs' : 'download';
+    outDir = mode === 'fs' ? null : 'Letöltések';
+    $('browse').hidden = mode === 'download';
+  }
+  showDir();
+}
+
+async function pickFolder() {
+  try {
+    if (mode === 'server') {
+      const res = await fetch('api/pick-folder?start=' + encodeURIComponent(outDir || '')).then(r => r.json());
+      if (res.dir) { outDir = res.dir; try { localStorage.setItem(LS_KEY, outDir); } catch {} }
+    } else if (mode === 'fs') {
+      dirHandle = await window.showDirectoryPicker({ id: 'webshop-export', mode: 'readwrite' });
+      outDir = dirHandle.name;
+    }
+    showDir();
+  } catch (e) { if (e.name !== 'AbortError') toast('Mappaválasztás sikertelen: ' + e.message, true); }
+}
+$('browse').onclick = pickFolder;
+
+$('export').onclick = async () => {
+  const coll = C.findVariantCollisions(rows);
+  if (coll.length && !confirm('Ütköző változatok (azonos termék+szín+méret):\n' +
+      coll.map(([a, b]) => `${a.conv.sku} ↔ ${b.conv.sku}`).join('\n') + '\n\nMégis exportálod?')) return;
+  const files = { 'webshop_import.csv': C.buildImport(rows), 'ellenorizendo.csv': C.buildReview(rows), 'ellenorizendo_import.csv': C.buildReviewImport(rows) };
+  const nImp = rows.filter(C.isExportable).length, nRev = rows.filter(r => r.needsReview && !r.approved).length;
+  try {
+    if (mode === 'server') {
+      const res = await fetch('api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dir: outDir, files }) }).then(r => r.json());
+      if (!res.ok) throw new Error(res.error);
+      toast(`Exportálva (${nImp} változat, ${nRev} ellenőrizendő):\n${res.written.join('\n')}`);
+    } else if (mode === 'fs') {
+      if (!dirHandle) await pickFolder();
+      if (!dirHandle) return;
+      for (const [name, text] of Object.entries(files)) {
+        const w = await (await dirHandle.getFileHandle(name, { create: true })).createWritable();
+        await w.write(text); await w.close();
+      }
+      toast(`Exportálva a(z) „${dirHandle.name}” mappába: ${Object.keys(files).join(', ')}`);
+    } else {
+      Object.entries(files).forEach(([n, t]) => download(n, t));
+    }
+  } catch (e) { toast('Exportálás sikertelen: ' + e.message, true); }
+};
+initExport();
+
+$('stop').onclick = async () => {
+  if (!confirm('Leállítod a szervert? A nem exportált módosítások elvesznek.')) return;
+  try { await fetch('api/shutdown', { method: 'POST' }); } catch {}
+  document.body.innerHTML = '<div class="empty" style="padding-top:120px"><h2>A szerver leállt.</h2>' +
+    '<p>A port felszabadult, ez a lap bezárható. Újraindítás: <b>start.bat</b></p></div>';
+};
+
+// ---- input mappa (csak szerverrel): legfrissebb árlista automatikus betöltése
+const fmtDate = t => new Date(t * 1000).toLocaleString('hu-HU', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+async function loadInput(name) {
+  const r = await fetch('api/input?name=' + encodeURIComponent(name));
+  if (!r.ok) return toast(`Nem olvasható: ${name}`, true);
+  load(await r.text(), name);
+}
+async function refreshInputs(autoload) {
+  let res;
+  try { res = await fetch('api/inputs').then(r => r.ok ? r.json() : Promise.reject()); }
+  catch { return; } // nincs szerver: marad a fájlválasztó / behúzás
+  $('source').hidden = false;
+  $('inputPath').textContent = res.dir;
+  const sel = $('inputSel');
+  const prev = sel.value;
+  sel.innerHTML = res.files.length
+    ? res.files.map(f => `<option value="${esc(f.name)}">${esc(f.name)} · ${fmtDate(f.mtime)}</option>`).join('')
+    : '<option value="">(az input mappa üres)</option>';
+  if (autoload && res.files.length) {
+    sel.value = res.files[0].name;
+    loadInput(res.files[0].name);
+  } else if (res.files.some(f => f.name === prev)) sel.value = prev;
+  else if (!autoload) toast(res.files.length ? `${res.files.length} árlista az input mappában.` : 'Az input mappa üres.');
+}
+$('inputSel').onchange = e => {
+  if (!e.target.value) return;
+  if (rows.some(r => r.approved) && !confirm('Másik árlista betöltése – a nem exportált módosítások elvesznek. Folytatod?')) {
+    e.target.value = sourceName; return;
+  }
+  loadInput(e.target.value);
+};
+$('refreshInputs').onclick = () => refreshInputs(!rows.length);
+const openInput = () => fetch('api/open-input', { method: 'POST' }).catch(() => toast('Az input mappa csak a start.bat-tal indított szerverrel nyitható meg.', true));
+$('openInput').onclick = $('openInput2').onclick = openInput;
+// ha az ablakra visszaváltasz (pl. fájlmásolás után), frissül a lista
+window.addEventListener('focus', () => { if (!$('source').hidden) refreshInputs(!rows.length); });
+refreshInputs(true);
+</script>
+</body>
+</html>
